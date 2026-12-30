@@ -48,7 +48,7 @@
 			<span class="content" dir="auto">
 				<ReplyContext
 					v-if="message.replyTo"
-					:message="message"
+					:message="replyMessage"
 					:parent-in-history="parentInHistory"
 					@scroll-to-parent="scrollToParent"
 				/>
@@ -95,7 +95,7 @@
 			<span class="content" dir="auto">
 				<ReplyContext
 					v-if="message.replyTo"
-					:message="message"
+					:message="replyMessage"
 					:parent-in-history="parentInHistory"
 					@scroll-to-parent="scrollToParent"
 				/>
@@ -142,7 +142,7 @@ import MessageBadges from "./MessageBadges.vue";
 import type {ClientChan, ClientMessage, ClientNetwork} from "../js/types";
 import {useStore} from "../js/store";
 import {MessageType} from "../../shared/types/msg";
-import {parser as shoutboxParser} from "../js/helpers/shoutbox-bridge/parser";
+import {parser as shoutboxParser, parseReplyContext} from "../js/helpers/shoutbox-bridge/parser";
 import {ChanType} from "../../shared/types/chan";
 import {cleanIrcMessage} from "../../shared/irc";
 
@@ -195,18 +195,25 @@ export default defineComponent({
 			return "message-" + (props.message.type || "invalid"); // TODO: force existence of type in sharedmsg
 		});
 
+		const beautifyBridged = computed(
+			() =>
+				props.channel?.type === ChanType.CHANNEL &&
+				store.state.settings.beautifyBridgedMessages
+		);
+
 		// IRC Bridge formatter
 		const prettyMessage = computed(() => {
-			if (
-				props.channel?.type !== ChanType.CHANNEL ||
-				!store.state.settings.beautifyBridgedMessages ||
-				props.message.type !== MessageType.MESSAGE
-			) {
+			if (!beautifyBridged.value || props.message.type !== MessageType.MESSAGE) {
 				return props.message;
 			}
 
 			return shoutboxParser(props.message);
 		});
+
+		// The quoted parent can be a bridged message even when the reply is not
+		const replyMessage = computed(() =>
+			beautifyBridged.value ? parseReplyContext(props.message) : props.message
+		);
 
 		// Without server +reply support, replying falls back to pre-filling "nick: "
 		const canReply = computed(() => {
@@ -344,6 +351,7 @@ export default defineComponent({
 		return {
 			timeFormat,
 			prettyMessage,
+			replyMessage,
 			messageTime,
 			messageTimeLocale,
 			messageComponent,
