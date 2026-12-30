@@ -33,6 +33,24 @@ export function parser(originalMessage: SharedMsg) {
 }
 
 /**
+ * Apply the same formatting to the quoted parent of a reply, so the quote shows
+ * the bridged user instead of the bridge bot
+ */
+export function parseReplyContext<T extends SharedMsg>(message: T): T {
+	if (!message.replyToNick || !message.replyToText) return message;
+
+	const parent = parser({
+		id: message.id,
+		time: message.time,
+		users: [],
+		from: {nick: message.replyToNick, mode: ""},
+		text: message.replyToText,
+	});
+
+	return {...message, replyToNick: parent.from?.nick, replyToText: parent.text};
+}
+
+/**
  * Helper to remove invalid chars from nick string
  */
 function sanitizeNick(nick: string) {
